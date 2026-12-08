@@ -1,4 +1,4 @@
 {
-  "build": "2026-11-24-43",
-  "notes": "The PTT key can be unassigned"
+  "build": "2026-12-08-44",
+  "notes": "Works with any TavaOne station, not just the lab radio"
 }

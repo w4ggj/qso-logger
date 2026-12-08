@@ -1,6 +1,6 @@
 /* TavaOne // QSO Logger — Service Worker v31 */
 
-const CACHE = 'tavaone-qso-v46';
+const CACHE = 'tavaone-qso-v47';
 
 const ASSETS = [
   './',

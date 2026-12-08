@@ -1491,10 +1491,10 @@ footer {
               title="How to reach the cable">
               <option value="serial">Serial port &mdash; desktop</option>
               <option value="usb">USB direct &mdash; Android</option>
-              <option value="station">TavaOne station &mdash; N4TAV lab IC-7300 online</option>
+              <option value="station">TavaOne station &mdash; open it from the rig.tavaone.dev schedule page</option>
             </select>
             <div class="udp-help" id="rig-station-help" style="display:none;margin-top:6px">
-              Connects over the internet to the N4TAV lab IC-7300 at <code>rig.tavaone.dev</code>: no cable,
+              Connects over the internet to the radio you booked at <code>rig.tavaone.dev</code>: no cable,
               COM port or Tibbo. Log in by pressing <strong>Open the logger</strong> on the station&rsquo;s
               <a href="https://rig.tavaone.dev/station" target="_blank" rel="noopener">schedule page</a>; after that
               it reconnects by itself. It follows the frequency and mode and can change them during your booked
@@ -5663,6 +5663,11 @@ function buildRigModelOptions() {
 const STATION_WS = 'wss://rig.tavaone.dev/ws/client';
 const STATION_PAGE = 'https://rig.tavaone.dev/station';
 const STATION_TOKEN_KEY = 'w4ggj_station_token';
+/* Which of the site's radios (Dec 8 2026: the lab IC-7300, or Joe's home
+   FT-450, and partner stations later). The schedule page adds &station=<id>
+   to the link; no id means the lab, which is what older links meant. */
+const STATION_SID_KEY = 'w4ggj_station_sid';
+function stationSid() { try { return localStorage.getItem(STATION_SID_KEY) || ''; } catch (e) { return ''; } }
 const STATION_ADDR = 0x94;
 const STATION_MODES = { 0: 'LSB', 1: 'USB', 2: 'AM', 3: 'CW', 4: 'RTTY', 5: 'FM', 7: 'CW-R', 8: 'RTTY-R' };
 const STATION_MODE_CODE = { LSB: 0, USB: 1, AM: 2, CW: 3, RTTY: 4, FM: 5, 'CW-R': 7, 'RTTY-R': 8 };
@@ -5714,8 +5719,8 @@ function stationOpenLink() {
           hbTimer = setInterval(() => send({ t: 'hb' }), 1000);
           op('getState').catch(() => {});
           if (wantClaim || (holder && you && holder.passId === you.id)) claim();
-          if (!agentOnline) note('the lab station is offline right now');
-          if (!settled) { settled = true; link.label = 'TavaOne station · ' + (you && you.callsign || ''); resolve(link); }
+          if (!agentOnline) note(((m.station && m.station.name) || 'the lab station') + ' is offline right now');
+          if (!settled) { settled = true; link.label = 'TavaOne station · ' + (m.station && m.station.name ? m.station.name + ' · ' : '') + (you && you.callsign || ''); resolve(link); }
           else if (rigConnected) setRigStatus('ok', 'Station reconnected');
           return;
         case 'denied':
@@ -5761,7 +5766,8 @@ function stationOpenLink() {
         return;
       }
       link.deniedMsg = '';
-      try { ws = new WebSocket(STATION_WS); } catch (e) { reject(e); closed = true; return; }
+      const sid = stationSid();
+      try { ws = new WebSocket(STATION_WS + (sid ? '?station=' + encodeURIComponent(sid) : '')); } catch (e) { reject(e); closed = true; return; }
       const me = ws;
       ws.onopen = () => me.send(JSON.stringify({ t: 'auth', token, app: 'logger' }));
       ws.onmessage = ev => {
@@ -5894,8 +5900,10 @@ function stationOpenLink() {
 function stationFromHash() {
   const m = /[#&]tavarig=(lp_[A-Za-z0-9_-]{10,60})/.exec(location.hash || '');
   if (!m) return false;
+  const st = /[#&]station=([a-z0-9-]{1,40})(?:&|$)/.exec(location.hash || '');
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   stationCode = m[1];
+  try { if (st && st[1] !== 'lab') localStorage.setItem(STATION_SID_KEY, st[1]); else localStorage.removeItem(STATION_SID_KEY); } catch (e) {}
   (async () => {
     if (rigLinkKind !== 'station') setRigLink('station');
     else if (rigConnected) await rigDisconnect(true);
@@ -6588,7 +6596,7 @@ function mobToggle() {
 
    Bump BOTH APP_BUILD and version.json on every deploy.
 ══════════════════════════════════════════ */
-const APP_BUILD = '2026-11-24-43';
+const APP_BUILD = '2026-12-08-44';
 
 function paintBuild(serverBuild) {
   const stale = !!serverBuild && serverBuild !== APP_BUILD;
